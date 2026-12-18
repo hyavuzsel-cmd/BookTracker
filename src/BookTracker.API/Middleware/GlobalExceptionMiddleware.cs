@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 
@@ -39,6 +39,8 @@ public class GlobalExceptionMiddleware
         {
             KeyNotFoundException => (HttpStatusCode.NotFound, "Kaynak bulunamadı", exception.Message),
             ArgumentException => (HttpStatusCode.BadRequest, "Geçersiz istek", exception.Message),
+            InvalidOperationException => (HttpStatusCode.ServiceUnavailable, "AI servisi yapılandırılmadı", exception.Message),
+            HttpRequestException => (HttpStatusCode.BadGateway, "Dış servis hatası", "AI servisine ulaşılamadı veya geçersiz yanıt alındı."),
             _ => (HttpStatusCode.InternalServerError, "Sunucu hatası", "Beklenmeyen bir hata oluştu.")
         };
 

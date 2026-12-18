@@ -1,29 +1,35 @@
-using BookTracker.API.Middleware;
+﻿using BookTracker.API.Middleware;
 using BookTracker.Application.Interfaces;
 using BookTracker.Application.Services;
+using BookTracker.Infrastructure.AI;
 using BookTracker.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// 1. Veritabanı ve Katman Servisleri (IoC / Dependency Injection)
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddScoped<IBookRepository, BookRepository>();
 builder.Services.AddScoped<IBookService, BookService>();
 
-// 2. Controller ve Swagger servisleri
+var geminiOptions = new GeminiOptions
+{
+    ApiKey = builder.Configuration["AI:ApiKey"] ?? string.Empty,
+    BaseUrl = builder.Configuration["AI:BaseUrl"] ?? "https://generativelanguage.googleapis.com/v1beta",
+    Model = builder.Configuration["AI:Model"] ?? "gemini-3.5-flash-lite"
+};
+builder.Services.AddSingleton(geminiOptions);
+builder.Services.AddHttpClient<IAIService, GeminiAiService>();
+
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
-// 3. Merkezi hata yakalama
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
-// 4. HTTP İstek Hattı
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
