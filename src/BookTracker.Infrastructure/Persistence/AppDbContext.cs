@@ -1,4 +1,4 @@
-using BookTracker.Domain.Entities;
+﻿using BookTracker.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace BookTracker.Infrastructure.Persistence;
@@ -24,6 +24,7 @@ public class AppDbContext : DbContext
             entity.Property(b => b.Title).IsRequired().HasMaxLength(200);
             entity.Property(b => b.Author).IsRequired().HasMaxLength(150);
             entity.Property(b => b.Genre).HasMaxLength(50);
+            entity.Property(b => b.EmbeddingModel).HasMaxLength(100);
         });
 
         // İnceleme tablosu ve 1-Çok ilişki kuralı

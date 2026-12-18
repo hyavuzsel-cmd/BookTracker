@@ -1,10 +1,11 @@
-using BookTracker.Domain.Entities;
+﻿using BookTracker.Domain.Entities;
 
 namespace BookTracker.Application.Interfaces;
 
 public interface IBookRepository
 {
     Task<List<Book>> GetAllAsync(CancellationToken cancellationToken = default);
+    Task<List<Book>> GetAllTrackedAsync(CancellationToken cancellationToken = default);
     Task<Book?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default);
     Task AddAsync(Book book, CancellationToken cancellationToken = default);

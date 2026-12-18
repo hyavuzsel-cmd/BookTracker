@@ -1,4 +1,4 @@
-namespace BookTracker.Domain.Entities;
+﻿namespace BookTracker.Domain.Entities;
 
 public class Book
 {
@@ -9,6 +9,9 @@ public class Book
     public string Genre { get; set; } = string.Empty;
     public int PageCount { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public string? EmbeddingJson { get; set; }
+    public string? EmbeddingModel { get; set; }
 
     public ICollection<Review> Reviews { get; set; } = new List<Review>();
 }

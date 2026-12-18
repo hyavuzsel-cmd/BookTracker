@@ -15,7 +15,7 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218123624_AddUserReadingList";
+    public override string LastMigrationId => "20261218144058_AddBookEmbeddings";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -38,6 +38,13 @@ partial class AppDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("Description")
                     .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EmbeddingJson")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("EmbeddingModel")
+                    .HasMaxLength(100)
                     .HasColumnType("TEXT");
 
                 b.Property<string>("Genre")

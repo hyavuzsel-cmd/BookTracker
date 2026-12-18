@@ -12,12 +12,17 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddScoped<IBookRepository, BookRepository>();
 builder.Services.AddScoped<IBookService, BookService>();
+builder.Services.AddScoped<IRecommendationService, RecommendationService>();
 
 var geminiOptions = new GeminiOptions
 {
     ApiKey = builder.Configuration["AI:ApiKey"] ?? string.Empty,
     BaseUrl = builder.Configuration["AI:BaseUrl"] ?? "https://generativelanguage.googleapis.com/v1beta",
-    Model = builder.Configuration["AI:Model"] ?? "gemini-3.5-flash-lite"
+    Model = builder.Configuration["AI:Model"] ?? "gemini-3.5-flash-lite",
+    EmbeddingModel = builder.Configuration["AI:EmbeddingModel"] ?? "gemini-embedding-2",
+    EmbeddingDimensions = int.TryParse(builder.Configuration["AI:EmbeddingDimensions"], out var dimensions)
+        ? dimensions
+        : 768
 };
 builder.Services.AddSingleton(geminiOptions);
 builder.Services.AddHttpClient<IAIService, GeminiAiService>();

@@ -1,4 +1,4 @@
-using BookTracker.Application.Interfaces;
+﻿using BookTracker.Application.Interfaces;
 using BookTracker.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,6 +16,11 @@ public class BookRepository : IBookRepository
     public Task<List<Book>> GetAllAsync(CancellationToken cancellationToken = default) =>
         _context.Books
             .AsNoTracking()
+            .OrderByDescending(b => b.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+    public Task<List<Book>> GetAllTrackedAsync(CancellationToken cancellationToken = default) =>
+        _context.Books
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
 

@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Net;
+using System.Text;
 using System.Text.Json;
 using BookTracker.Application.DTOs;
 using BookTracker.Application.Interfaces;
@@ -9,6 +10,7 @@ namespace BookTracker.Infrastructure.AI;
 public class GeminiAiService : IAIService
 {
     private const int SummaryPointCount = 3;
+    private const int MaxRetryCount = 3;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -29,15 +31,13 @@ public class GeminiAiService : IAIService
         _logger = logger;
     }
 
+    public string EmbeddingModelName => _options.EmbeddingModel;
+
     public async Task<BookSummaryResponse> SummarizeBookAsync(
         BookResponse book,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(_options.ApiKey))
-        {
-            throw new InvalidOperationException(
-                "AI:ApiKey tanımlı değil. Geliştirme ortamında 'dotnet user-secrets set \"AI:ApiKey\" \"...\"' komutunu çalıştırın.");
-        }
+        EnsureApiKey();
 
         var endpoint = $"{_options.BaseUrl.TrimEnd('/')}/models/{_options.Model}:generateContent";
 
@@ -89,24 +89,7 @@ public class GeminiAiService : IAIService
             }
         };
 
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint)
-        {
-            Content = new StringContent(
-                JsonSerializer.Serialize(requestBody),
-                Encoding.UTF8,
-                "application/json")
-        };
-        httpRequest.Headers.Add("x-goog-api-key", _options.ApiKey);
-
-        using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
-        var rawResponse = await response.Content.ReadAsStringAsync(cancellationToken);
-
-        if (!response.IsSuccessStatusCode)
-        {
-            _logger.LogWarning("Gemini API hatası: {StatusCode} - {Body}", response.StatusCode, rawResponse);
-            throw new HttpRequestException($"Gemini API yanıtı başarısız: {(int)response.StatusCode}");
-        }
-
+        var rawResponse = await SendWithRetryAsync(endpoint, requestBody, cancellationToken);
         var summaryText = ExtractCandidateText(rawResponse);
         var payload = JsonSerializer.Deserialize<SummaryPayload>(summaryText, JsonOptions);
 
@@ -116,6 +99,91 @@ public class GeminiAiService : IAIService
         }
 
         return new BookSummaryResponse(book.Id, book.Title, payload.KeyPoints);
+    }
+
+    public async Task<float[]> GenerateEmbeddingAsync(
+        string text,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureApiKey();
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            throw new ArgumentException("Embedding üretilecek metin boş olamaz.");
+        }
+
+        if (_options.EmbeddingDimensions is < 128 or > 3072)
+        {
+            throw new InvalidOperationException("AI:EmbeddingDimensions 128 ile 3072 arasında olmalıdır.");
+        }
+
+        var endpoint = $"{_options.BaseUrl.TrimEnd('/')}/models/{_options.EmbeddingModel}:embedContent";
+
+        var requestBody = new
+        {
+            content = new
+            {
+                parts = new[] { new { text } }
+            },
+            outputDimensionality = _options.EmbeddingDimensions
+        };
+
+        var rawResponse = await SendWithRetryAsync(endpoint, requestBody, cancellationToken);
+        return ExtractEmbeddingValues(rawResponse);
+    }
+
+    private void EnsureApiKey()
+    {
+        if (string.IsNullOrWhiteSpace(_options.ApiKey))
+        {
+            throw new InvalidOperationException(
+                "AI:ApiKey tanımlı değil. Geliştirme ortamında 'dotnet user-secrets set \"AI:ApiKey\" \"...\"' komutunu çalıştırın.");
+        }
+    }
+
+    private async Task<string> SendWithRetryAsync(
+        string endpoint,
+        object requestBody,
+        CancellationToken cancellationToken)
+    {
+        var serializedBody = JsonSerializer.Serialize(requestBody);
+
+        for (var attempt = 0; attempt <= MaxRetryCount; attempt++)
+        {
+            using var httpRequest = new HttpRequestMessage(HttpMethod.Post, endpoint)
+            {
+                Content = new StringContent(serializedBody, Encoding.UTF8, "application/json")
+            };
+            httpRequest.Headers.Add("x-goog-api-key", _options.ApiKey);
+
+            using var response = await _httpClient.SendAsync(httpRequest, cancellationToken);
+            var rawResponse = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (response.IsSuccessStatusCode)
+            {
+                return rawResponse;
+            }
+
+            var isRetryable = response.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.TooManyRequests;
+            if (isRetryable && attempt < MaxRetryCount)
+            {
+                var delay = TimeSpan.FromSeconds(Math.Pow(2, attempt));
+                _logger.LogWarning(
+                    "Gemini API geçici hata ({StatusCode}), {Delay}s sonra tekrar denenecek ({Attempt}/{MaxRetryCount}).",
+                    (int)response.StatusCode,
+                    delay.TotalSeconds,
+                    attempt + 1,
+                    MaxRetryCount);
+
+                await Task.Delay(delay, cancellationToken);
+                continue;
+            }
+
+            _logger.LogWarning("Gemini API hatası: {StatusCode} - {Body}", response.StatusCode, rawResponse);
+            throw new HttpRequestException($"Gemini API yanıtı başarısız: {(int)response.StatusCode}");
+        }
+
+        throw new HttpRequestException("Gemini API yanıtı alınamadı.");
     }
 
     private static string ExtractCandidateText(string rawResponse)
@@ -137,6 +205,27 @@ public class GeminiAiService : IAIService
         }
 
         return textElement.GetString() ?? string.Empty;
+    }
+
+    private static float[] ExtractEmbeddingValues(string rawResponse)
+    {
+        using var document = JsonDocument.Parse(rawResponse);
+        if (!document.RootElement.TryGetProperty("embedding", out var embeddingElement) ||
+            !embeddingElement.TryGetProperty("values", out var valuesElement) ||
+            valuesElement.ValueKind != JsonValueKind.Array ||
+            valuesElement.GetArrayLength() == 0)
+        {
+            throw new HttpRequestException("Gemini Embedding API geçerli bir vektör döndürmedi.");
+        }
+
+        var values = new float[valuesElement.GetArrayLength()];
+        var index = 0;
+        foreach (var item in valuesElement.EnumerateArray())
+        {
+            values[index++] = item.GetSingle();
+        }
+
+        return values;
     }
 
     private sealed record SummaryPayload(List<string>? KeyPoints);
