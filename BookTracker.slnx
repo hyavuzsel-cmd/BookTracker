@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BookTracker.API/BookTracker.API.csproj" />
+    <Project Path="src/BookTracker.Application/BookTracker.Application.csproj" />
+    <Project Path="src/BookTracker.Domain/BookTracker.Domain.csproj" />
+    <Project Path="src/BookTracker.Infrastructure/BookTracker.Infrastructure.csproj" />
+  </Folder>
+</Solution>
