@@ -54,6 +54,8 @@ public class GlobalExceptionMiddleware
         context.Response.ContentType = "application/problem+json";
         context.Response.StatusCode = (int)statusCode;
 
-        await context.Response.WriteAsync(JsonSerializer.Serialize(problem, JsonOptions));
+        await context.Response.WriteAsync(
+            JsonSerializer.Serialize(problem, JsonOptions),
+            context.RequestAborted);
     }
 }

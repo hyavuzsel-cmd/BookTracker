@@ -10,6 +10,10 @@ namespace BookTracker.Application.Tests;
 
 public class RecommendationServiceTests
 {
+    private static readonly float[] UnitX = [1f, 0f];
+    private static readonly float[] UnitY = [0f, 1f];
+    private static readonly float[] SimilarToX = [0.8f, 0.2f];
+
     private readonly Mock<IBookRepository> _bookRepoMock = new();
     private readonly Mock<IAIService> _aiServiceMock = new();
     private readonly RecommendationService _sut;
@@ -28,7 +32,7 @@ public class RecommendationServiceTests
             Title = "Yabancı",
             Author = "Albert Camus",
             Genre = "Roman",
-            EmbeddingJson = JsonSerializer.Serialize(new float[] { 1f, 0f }),
+            EmbeddingJson = JsonSerializer.Serialize(UnitX),
             EmbeddingModel = "gemini-embedding-2"
         };
         var missingEmbeddingBook = new Book
@@ -63,7 +67,7 @@ public class RecommendationServiceTests
             Title = "Kitap A",
             Author = "Yazar A",
             Genre = "Klasik",
-            EmbeddingJson = JsonSerializer.Serialize(new float[] { 1f, 0f }),
+            EmbeddingJson = JsonSerializer.Serialize(UnitX),
             EmbeddingModel = "gemini-embedding-2"
         };
         var bookB = new Book
@@ -71,7 +75,7 @@ public class RecommendationServiceTests
             Title = "Kitap B",
             Author = "Yazar B",
             Genre = "Bilim Kurgu",
-            EmbeddingJson = JsonSerializer.Serialize(new float[] { 0f, 1f }),
+            EmbeddingJson = JsonSerializer.Serialize(UnitY),
             EmbeddingModel = "gemini-embedding-2"
         };
 
@@ -100,7 +104,7 @@ public class RecommendationServiceTests
             Title = "Yabancı",
             Author = "Albert Camus",
             Genre = "Felsefi Roman",
-            EmbeddingJson = JsonSerializer.Serialize(new float[] { 1f, 0f }),
+            EmbeddingJson = JsonSerializer.Serialize(UnitX),
             EmbeddingModel = "gemini-embedding-2"
         };
         var similarBook = new Book
@@ -108,7 +112,7 @@ public class RecommendationServiceTests
             Title = "Dava",
             Author = "Franz Kafka",
             Genre = "Felsefi Roman",
-            EmbeddingJson = JsonSerializer.Serialize(new float[] { 0.8f, 0.2f }),
+            EmbeddingJson = JsonSerializer.Serialize(SimilarToX),
             EmbeddingModel = "gemini-embedding-2"
         };
 
