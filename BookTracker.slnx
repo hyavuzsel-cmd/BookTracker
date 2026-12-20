@@ -5,4 +5,7 @@
     <Project Path="src/BookTracker.Domain/BookTracker.Domain.csproj" />
     <Project Path="src/BookTracker.Infrastructure/BookTracker.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BookTracker.Application.Tests/BookTracker.Application.Tests.csproj" />
+  </Folder>
 </Solution>
